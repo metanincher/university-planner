@@ -384,6 +384,7 @@ function getAvailableSubjects() {
 
 
 // 大カテゴリを更新
+
 function updateCategory1() {
 
     resetSelect(category1Select);
@@ -413,6 +414,13 @@ function updateCategory1() {
         category1Select.appendChild(option);
 
     });
+
+    // ★ 修正箇所：大カテゴリを選択可能にする
+    category1Select.disabled = categories.length === 0;
+
+    console.log("選択年度:", yearSelect.value);
+    console.log("開講科目数:", availableSubjects.length);
+    console.log("大カテゴリ:", categories);
 
     checkRegisterButton();
 }
