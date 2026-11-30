@@ -336,6 +336,89 @@ function resetSelect(select, disabled = true) {
 }
 
 
+// 開講スケジュールを取得
+function getOfferedTerms(subject, academicYear) {
+
+    if (!subject || !subject.offeredSchedule) {
+        return [];
+    }
+
+    const schedule = subject.offeredSchedule;
+
+    if (
+        typeof schedule !== "object" ||
+        Array.isArray(schedule)
+    ) {
+        return [];
+    }
+
+    const terms = schedule[String(academicYear)];
+
+    if (!Array.isArray(terms)) {
+        return [];
+    }
+
+    return [...new Set(terms)]
+        .map(Number)
+        .filter(term =>
+            Number.isInteger(term) &&
+            term >= 1 &&
+            term <= 4
+        );
+}
+
+
+// 選択年度に開講する科目だけを取得
+function getAvailableSubjects() {
+
+    const academicYear = yearSelect.value;
+
+    if (!academicYear) {
+        return [];
+    }
+
+    return subjects.filter(subject =>
+        getOfferedTerms(subject, academicYear).length > 0
+    );
+}
+
+
+// 大カテゴリを更新
+function updateCategory1() {
+
+    resetSelect(category1Select);
+    resetSelect(category2Select);
+    resetSelect(subjectSelect);
+    resetSelect(semesterSelect);
+
+    subjectInfo.replaceChildren();
+
+    const availableSubjects = getAvailableSubjects();
+
+    const categories = [
+        ...new Set(
+            availableSubjects
+                .map(s => s.category1)
+                .filter(Boolean)
+        )
+    ];
+
+    categories.forEach(category => {
+
+        const option = document.createElement("option");
+
+        option.value = category;
+        option.textContent = category;
+
+        category1Select.appendChild(option);
+
+    });
+
+    checkRegisterButton();
+}
+
+
+
 // 初期処理
 async function init() {
 
@@ -351,23 +434,18 @@ async function init() {
             id: doc.id,
             ...doc.data()
         }));
+        
+                // offeredScheduleがない科目を除外
+        subjects = subjects.filter(subject =>
+            subject.offeredSchedule &&
+            typeof subject.offeredSchedule === "object" &&
+            !Array.isArray(subject.offeredSchedule)
+        );
 
         console.log("★取得した科目データ:", subjects);
-
-        // 大カテゴリを取得（重複を除く）
-        const categories = [
-            ...new Set(subjects.map(s => s.category1))
-        ];
-
-        categories.forEach(category => {
-
-            const option = document.createElement("option");
-            option.value = category;
-            option.textContent = category;
-
-            category1Select.appendChild(option);
-
-        });
+        
+        // 年度選択に応じてカテゴリを更新
+        updateCategory1();
 
         if (DEBUG_MODE) {
             document.getElementById("status").textContent =
@@ -400,16 +478,27 @@ function checkRegisterButton() {
         return;
     }
 
+    const subject = subjects.find(
+        s => s.id === subjectSelect.value
+    );
+
+    const offeredTerms = subject
+        ? getOfferedTerms(subject, yearSelect.value)
+        : [];
+
     // 本人の場合は入力状況で判定
     registerButton.disabled = !(
         yearSelect.value &&
         subjectSelect.value &&
-        semesterSelect.value
+        semesterSelect.value &&
+        offeredTerms.includes(Number(semesterSelect.value))
     );
 
 }
 
 // 大カテゴリ変更時
+
+
 category1Select.addEventListener("change", () => {
 
     const category1 = category1Select.value;
@@ -424,18 +513,21 @@ category1Select.addEventListener("change", () => {
 
     if (!category1) return;
 
-    // 中カテゴリを絞り込む
+    const availableSubjects = getAvailableSubjects();
+
     const categories = [
         ...new Set(
-            subjects
+            availableSubjects
                 .filter(s => s.category1 === category1)
                 .map(s => s.category2)
+                .filter(Boolean)
         )
     ];
 
     categories.forEach(category => {
 
         const option = document.createElement("option");
+
         option.value = category;
         option.textContent = category;
 
@@ -449,6 +541,7 @@ category1Select.addEventListener("change", () => {
 
 
 // 中カテゴリ変更時
+
 category2Select.addEventListener("change", () => {
 
     const category1 = category1Select.value;
@@ -463,8 +556,9 @@ category2Select.addEventListener("change", () => {
 
     if (!category2) return;
 
-    // 科目を絞り込む
-    const filtered = subjects.filter(s =>
+    const availableSubjects = getAvailableSubjects();
+
+    const filtered = availableSubjects.filter(s =>
         s.category1 === category1 &&
         s.category2 === category2
     );
@@ -472,9 +566,11 @@ category2Select.addEventListener("change", () => {
     filtered.forEach(subject => {
 
         const option = document.createElement("option");
+
         option.value = subject.id;
+
         option.textContent =
-        `${subject.name}（${subject.required_type}）`;
+            `${subject.name}（${subject.required_type}）`;
 
         subjectSelect.appendChild(option);
 
@@ -486,37 +582,56 @@ category2Select.addEventListener("change", () => {
 
 
 // 科目変更時
+
 subjectSelect.addEventListener("change", () => {
 
     const subjectId = subjectSelect.value;
 
     resetSelect(semesterSelect);
+
     subjectInfo.replaceChildren();
 
     checkRegisterButton();
 
     if (!subjectId) return;
 
-    const subject = subjects.find(s => s.id === subjectId);
+    const subject = subjects.find(
+        s => s.id === subjectId
+    );
 
     if (!subject) return;
+
+    const academicYear = yearSelect.value;
+
+    const offeredTerms = getOfferedTerms(
+        subject,
+        academicYear
+    );
+
+    if (offeredTerms.length === 0) return;
 
     // 科目情報表示
     const name = document.createElement("h3");
     name.textContent = subject.name;
 
     const credits = document.createElement("p");
-    credits.textContent = "単位数：" + subject.credits;
+    credits.textContent =
+        "単位数：" + subject.credits;
 
     const terms = document.createElement("p");
     terms.textContent =
-        "開講学期：" + subject.offeredTerm.join("・") + "学期";
+        "開講学期：" +
+        offeredTerms.join("・") +
+        "学期";
 
-    subjectInfo.append(name, credits, terms);
+    subjectInfo.append(
+        name,
+        credits,
+        terms
+    );
 
-
-    // ★ 開講学期をプルダウンに設定
-    subject.offeredTerm.forEach(term => {
+    // 開講学期だけを選択可能にする
+    offeredTerms.forEach(term => {
 
         const option = document.createElement("option");
 
@@ -529,12 +644,22 @@ subjectSelect.addEventListener("change", () => {
 
     semesterSelect.disabled = false;
 
+    checkRegisterButton();
+
 });
+
 
 
 // 年度・学期変更時
 if (yearSelect) {
-    yearSelect.addEventListener("change", checkRegisterButton);
+    yearSelect.addEventListener("change", () => {
+
+        // 年度変更時にカテゴリ以下をすべて更新
+        updateCategory1();
+
+        checkRegisterButton();
+
+    });
 }
 
 if (semesterSelect) {
@@ -558,6 +683,29 @@ registerButton.addEventListener("click", async () => {
     const academicYear = Number(yearSelect.value);
     const subjectId = subjectSelect.value;
     const semester = Number(semesterSelect.value);
+   
+    
+    const selectedSubject = subjects.find(
+        s => s.id === subjectId
+    );
+    
+    if (!selectedSubject) {
+        alert("科目情報が見つかりません。");
+        return;
+    }
+    
+    // 開講年度・学期の再確認
+    const offeredTerms = getOfferedTerms(
+        selectedSubject,
+        academicYear
+    );
+    
+    if (!offeredTerms.includes(semester)) {
+        alert(
+            "この科目は選択した年度・学期には開講されていません。"
+        );
+        return;
+    }
 
     if (!academicYear || !subjectId || !semester) {
         alert("年度・科目・学期を選択してください。");
