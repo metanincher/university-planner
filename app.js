@@ -430,7 +430,7 @@ function updateCategory1() {
 // 初期処理
 async function init() {
 
-    console.log("init 10");
+    console.log("init 11");
     
     try {
 
