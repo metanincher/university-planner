@@ -1158,7 +1158,7 @@ async function calculateGraduationRequirements() {
                 name: "3. 教養・外国語",
                 filter: s =>
                     s.category1 === "教養" &&
-                    s.category2 === "外国語",
+                    s.category2 === "外国語科目",
                 required: 2
             },
 
