@@ -149,6 +149,56 @@ function enrollmentDocRef(enrollmentId) {
     );
 }
 
+// 同じ科目の複数回の履修結果をまとめる
+function getUniqueEnrollmentSubjects(enrollments) {
+
+    const resultMap = new Map();
+
+    enrollments.forEach(e => {
+
+        const subject = subjects.find(
+            s => s.id === e.subjectId
+        );
+
+        if (!subject) return;
+
+        const result = e.examResult || "未受験";
+
+        const existing = resultMap.get(e.subjectId);
+
+        if (!existing) {
+
+            resultMap.set(e.subjectId, {
+                ...subject,
+                examResult: result
+            });
+
+            return;
+        }
+
+        // 成績の優先順位
+        const priority = {
+            "不合格": 1,
+            "未受験": 2,
+            "合格": 3
+        };
+
+        // より優先度の高い成績を採用
+        if (
+            (priority[result] || 0) >
+            (priority[existing.examResult] || 0)
+        ) {
+
+            existing.examResult = result;
+
+        }
+
+    });
+
+    return [...resultMap.values()];
+
+}
+
 function showAuthMessage(message) {
     authMessage.textContent = message;
 }
@@ -734,16 +784,42 @@ registerButton.addEventListener("click", async () => {
 
         const snapshot = await getDocs(q);
 
-        if (!snapshot.empty) {
 
-            const existing = snapshot.docs[0].data();
-
-            alert(
-                `この科目はすでに${existing.academicYear}年度の${existing.semester}学期に登録されています。\n\n4年間を通して同じ科目は登録できません。`
+        // 合格または未受験の履修データがあるか確認
+        const existingEnrollment = snapshot.docs.find(doc => {
+        
+            const enrollment = doc.data();
+        
+            return (
+                enrollment.examResult === "合格" ||
+                enrollment.examResult === "未受験" ||
+                !enrollment.examResult
             );
-
+        
+        });
+        
+        if (existingEnrollment) {
+        
+            const existing = existingEnrollment.data();
+        
+            const result = existing.examResult || "未受験";
+        
+            alert(
+                `この科目はすでに${existing.academicYear}年度の${existing.semester}学期に登録されています。\n\n現在の状態：${result}\n\n不合格の場合のみ、再登録できます。`
+            );
+        
             return;
         }
+        //if (!snapshot.empty) {
+
+        //    const existing = snapshot.docs[0].data();
+
+        //    alert(
+        //        `この科目はすでに${existing.academicYear}年度の${existing.semester}学期に登録されています。\n\n4年間を通して同じ科目は登録できません。`
+        //    );
+
+        //    return;
+        //}
 
         // 重複がなければ登録
         await addDoc(enrollmentsRef, {
@@ -1003,37 +1079,50 @@ async function calculateGraduationRequirements() {
         const enrollments = snapshot.docs.map(d => d.data());
 
         // 科目情報を結合
-        const enrollmentSubjects = enrollments
-            .map(e => {
+        //const enrollmentSubjects = enrollments
+        //    .map(e => {
 
-                const subject = subjects.find(
-                    s => s.id === e.subjectId
-                );
+        //        const subject = subjects.find(
+        //            s => s.id === e.subjectId
+        //        );
 
-                if (!subject) return null;
+        //        if (!subject) return null;
 
-                return {
-                    ...subject,
-                    examResult: e.examResult || "未受験"
-                };
+        //        return {
+        //            ...subject,
+        //            examResult: e.examResult || "未受験"
+        //        };
 
-            })
-            .filter(s => s !== null);
+        //    })
+        //    .filter(s => s !== null);
 
-        // 科目IDごとに重複を除く
-        const uniqueSubjects = [
-            ...new Map(
-                enrollmentSubjects.map(
-                    s => [s.id, s]
-                )
-            ).values()
-        ];
+        //// 科目IDごとに重複を除く
+        //const uniqueSubjects = [
+        //    ...new Map(
+        //        enrollmentSubjects.map(
+        //            s => [s.id, s]
+        //        )
+        //    ).values()
+        //];
+        
+        // 科目ごとに履修結果をまとめる
+        const uniqueSubjects =
+            getUniqueEnrollmentSubjects(enrollments);
 
         // 重複登録チェック
-        const subjectIds = enrollments.map(e => e.subjectId);
+        //const subjectIds = enrollments.map(e => e.subjectId);
 
+        //const hasDuplicate =
+        //    new Set(subjectIds).size !== subjectIds.length;
+       
+            // 同じ科目に複数回合格していないか確認
+        const passedSubjectIds = enrollments
+            .filter(e => e.examResult === "合格")
+            .map(e => e.subjectId);
+        
         const hasDuplicate =
-            new Set(subjectIds).size !== subjectIds.length;
+            new Set(passedSubjectIds).size !== passedSubjectIds.length;
+
 
         // 単位数集計関数
         function sumCredits(filterFunction, resultType) {
@@ -1555,32 +1644,36 @@ async function calculateCreditSummary() {
         const enrollments = snapshot.docs.map(d => d.data());
 
         // 科目情報を結合
-        const enrollmentSubjects = enrollments
-            .map(e => {
+        //const enrollmentSubjects = enrollments
+        //    .map(e => {
 
-                const subject = subjects.find(
-                    s => s.id === e.subjectId
-                );
+        //        const subject = subjects.find(
+        //            s => s.id === e.subjectId
+        //        );
 
-                if (!subject) return null;
+        //        if (!subject) return null;
 
-                return {
-                    ...subject,
-                    examResult: e.examResult
-                };
+        //        return {
+        //            ...subject,
+        //            examResult: e.examResult
+        //        };
 
-            })
-            .filter(s => s !== null);
+        //    })
+        //    .filter(s => s !== null);
 
 
-        // 同一科目の重複を除く
-        const uniqueSubjects = [
-            ...new Map(
-                enrollmentSubjects.map(
-                    s => [s.id, s]
-                )
-            ).values()
-        ];
+        //// 同一科目の重複を除く
+        //const uniqueSubjects = [
+        //    ...new Map(
+        //        enrollmentSubjects.map(
+        //            s => [s.id, s]
+        //        )
+        //    ).values()
+        //];
+        
+        // 科目ごとに履修結果をまとめる
+        const uniqueSubjects =
+            getUniqueEnrollmentSubjects(enrollments);
 
 
         // 取得済み単位
