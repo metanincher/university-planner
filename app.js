@@ -1183,7 +1183,8 @@ async function calculateGraduationRequirements() {
                 filter: s =>
                     s.category1 === "専門" &&
                     ["情報社会", "データサイエンス"]
-                        .includes(s.category2),
+                        .includes(s.category2) &&
+                    s.required_type === "選択必修",
                 required: 5
             },
 
@@ -1191,7 +1192,8 @@ async function calculateGraduationRequirements() {
                 name: "7. 情報システム",
                 filter: s =>
                     s.category1 === "専門" &&
-                    s.category2 === "情報システム",
+                    s.category2 === "情報システム" &&
+                    s.required_type === "選択必修",
                 required: 5
             },
 
@@ -1199,7 +1201,8 @@ async function calculateGraduationRequirements() {
                 name: "8. マネジメント基礎",
                 filter: s =>
                     s.category1 === "専門" &&
-                    s.category2 === "マネジメント基礎",
+                    s.category2 === "マネジメント基礎" &&
+                    s.required_type === "選択必修",
                 required: 5
             },
 
