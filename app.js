@@ -1786,7 +1786,7 @@ async function calculateCreditSummary() {
                 "#16a34a"
             ),
             createCard(
-                "履修予定単位",
+                "履修予定単位（不合格を除く）",
                 plannedCredits,
                 "#2563eb"
             ),
